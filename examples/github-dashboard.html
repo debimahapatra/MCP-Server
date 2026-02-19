@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub MCP Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            display: none;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            display: none;
+        }
+        .result.show {
+            display: block;
+        }
+        .result h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .result pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 14px;
+        }
+        .health-check {
+            margin-top: 30px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        .health-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            margin-left: 10px;
+        }
+        .health-status.ok {
+            background: #d4edda;
+            color: #155724;
+        }
+        .health-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 GitHub MCP Dashboard</h1>
+        <p class="subtitle">Query GitHub repositories using your deployed MCP server</p>
+        
+        <div class="health-check">
+            <strong>MCP Server Status:</strong>
+            <span id="health-status" class="health-status">Checking...</span>
+            <button onclick="checkHealth()" style="margin-left: 10px; padding: 6px 12px; font-size: 14px;">Refresh</button>
+        </div>
+
+        <div class="form-group" style="margin-top: 30px;">
+            <label for="owner">GitHub Owner (user or organization):</label>
+            <input type="text" id="owner" placeholder="octocat" value="octocat">
+        </div>
+
+        <div class="form-group">
+            <label for="repo">Repository Name:</label>
+            <input type="text" id="repo" placeholder="Hello-World" value="Hello-World">
+        </div>
+
+        <button onclick="fetchRepoInfo()" id="fetch-btn">Get Repository Info</button>
+
+        <div id="status" class="status"></div>
+        <div id="result" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+
+        async function checkHealth() {
+            const statusEl = document.getElementById('health-status');
+            statusEl.textContent = 'Checking...';
+            statusEl.className = 'health-status';
+
+            try {
+                const response = await fetch(`${API_BASE}/mcp/github/health`);
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    statusEl.textContent = `✓ Running (${data.phase})`;
+                    statusEl.className = 'health-status ok';
+                } else {
+                    statusEl.textContent = '✗ Not Found';
+                    statusEl.className = 'health-status error';
+                }
+            } catch (error) {
+                statusEl.textContent = '✗ Error';
+                statusEl.className = 'health-status error';
+            }
+        }
+
+        async function fetchRepoInfo() {
+            const owner = document.getElementById('owner').value.trim();
+            const repo = document.getElementById('repo').value.trim();
+            const statusEl = document.getElementById('status');
+            const resultEl = document.getElementById('result');
+            const btn = document.getElementById('fetch-btn');
+
+            if (!owner || !repo) {
+                showStatus('Please enter both owner and repository name', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Fetching...';
+            resultEl.classList.remove('show');
+            showStatus('Connecting to MCP server...', 'info');
+
+            try {
+                const response = await fetch(`${API_BASE}/mcp/github/repos/${owner}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    showStatus('✓ Successfully connected to MCP server', 'success');
+                    showResult({
+                        message: data.message,
+                        pod: data.pod,
+                        owner: owner,
+                        repository: repo,
+                        note: data.note,
+                        example: data.example
+                    });
+                } else {
+                    showStatus(`Error: ${data.error || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                showStatus(`Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Get Repository Info';
+            }
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+            statusEl.style.display = 'block';
+        }
+
+        function showResult(data) {
+            const resultEl = document.getElementById('result');
+            resultEl.innerHTML = `
+                <h3>MCP Server Response</h3>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+                <p style="margin-top: 15px; color: #666;">
+                    <strong>Note:</strong> This is a demonstration. Full MCP protocol integration requires 
+                    proper stdio stream handling. Your MCP server is running and ready to accept connections.
+                </p>
+            `;
+            resultEl.classList.add('show');
+        }
+
+        // Check health on page load
+        checkHealth();
+    </script>
+</body>
+</html>
